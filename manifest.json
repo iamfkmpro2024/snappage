@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "SnapPage — Capture tout. En un clic.",
+  "short_name": "SnapPage",
+  "version": "1.0.0",
+  "description": "Capturez n'importe quelle page web en un clic. Annotez, exportez, retrouvez. 100% local, sans compte.",
+  "homepage_url": "https://github.com/iamfkmpro2024/snappage",
+  "minimum_chrome_version": "114",
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "action": {
+    "default_title": "SnapPage — Capture tout. En un clic.",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "32": "assets/icons/icon32.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads",
+    "clipboardWrite"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "commands": {
+    "capture-selection": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Sélection — dessiner un cadre et le capturer"
+    },
+    "capture-full": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      },
+      "description": "Page complète — toute la page en une image"
+    },
+    "capture-visible": {
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      },
+      "description": "Page visible — ce que l'écran affiche"
+    },
+    "open-editor": {
+      "suggested_key": {
+        "default": "Alt+Shift+E"
+      },
+      "description": "Éditeur — ouvrir la dernière capture"
+    },
+    "open-history": {
+      "description": "Historique — retrouver une capture"
+    }
+  }
+}

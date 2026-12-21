@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SnapPage — Éditeur</title>
+  <link rel="icon" type="image/png" href="../assets/icons/icon32.png">
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <a class="brand" href="#" id="brand" title="SnapPage">
+      <img src="../assets/icons/icon48.png" alt="" width="34" height="34">
+      <span class="word">SnapPage</span>
+    </a>
+    <nav class="views" id="views" aria-label="Vues">
+      <button data-view="editor" class="on"><i data-icon="edit"></i>Éditeur</button>
+      <button data-view="history"><i data-icon="history"></i>Historique</button>
+    </nav>
+    <div class="docinfo" id="docinfo"></div>
+    <div class="topact" id="topact">
+      <button class="ib" id="btnUndo" title="Annuler (Ctrl+Z)" aria-label="Annuler" data-icon="undo" disabled></button>
+      <button class="ib" id="btnRedo" title="Rétablir (Ctrl+Y)" aria-label="Rétablir" data-icon="redo" disabled></button>
+      <span class="sep"></span>
+      <button class="ib" id="btnZoomOut" title="Zoom arrière (−)" aria-label="Zoom arrière" data-icon="zoomout"></button>
+      <button class="zoomval" id="zoomVal" title="Taille réelle (1)">100%</button>
+      <button class="ib" id="btnZoomIn" title="Zoom avant (+)" aria-label="Zoom avant" data-icon="zoomin"></button>
+      <button class="ib" id="btnFit" title="Ajuster à la fenêtre (0)" aria-label="Ajuster" data-icon="fit"></button>
+    </div>
+  </header>
+
+  <!-- ÉDITEUR -->
+  <section id="vEditor" class="workbench">
+    <aside class="tools" id="tools" aria-label="Outils">
+      <button class="tool" data-tool="select" title="Sélection (V)"><i data-icon="select"></i><span>Sélection</span></button>
+      <button class="tool" data-tool="arrow" title="Flèche (A)"><i data-icon="arrow"></i><span>Flèche</span></button>
+      <button class="tool" data-tool="rect" title="Rectangle (R)"><i data-icon="rect"></i><span>Rectangle</span></button>
+      <button class="tool" data-tool="text" title="Texte (T)"><i data-icon="text"></i><span>Texte</span></button>
+      <button class="tool" data-tool="highlight" title="Surligneur (H)"><i data-icon="highlight"></i><span>Surligneur</span></button>
+      <button class="tool" data-tool="blur" title="Flou — masquer une donnée sensible (B)"><i data-icon="blur"></i><span>Flou</span></button>
+      <button class="tool" data-tool="crop" title="Crop — recadrer (C)"><i data-icon="crop"></i><span>Crop</span></button>
+    </aside>
+
+    <div class="center">
+      <div class="optbar" id="optbar">
+        <div class="grp" id="grpColor">
+          <span class="glabel">Couleur</span>
+          <div class="swatches" id="swatches"></div>
+          <label class="custom" title="Couleur personnalisée"><input type="color" id="colorCustom" value="#EF4444"><i></i></label>
+        </div>
+        <div class="grp" id="grpWidth"><span class="glabel">Épaisseur</span><input type="range" id="rngWidth" min="1" max="16" step="1" value="4"><output id="outWidth">4</output></div>
+        <div class="grp" id="grpSize"><span class="glabel">Taille</span><input type="range" id="rngSize" min="12" max="96" step="1" value="28"><output id="outSize">28</output></div>
+        <div class="grp" id="grpStrength"><span class="glabel">Intensité</span><input type="range" id="rngStrength" min="4" max="40" step="1" value="10"><output id="outStrength">10</output></div>
+        <label class="grp chk" id="grpFill"><input type="checkbox" id="chkFill"><i></i><span>Remplir</span></label>
+        <label class="grp chk" id="grpBg"><input type="checkbox" id="chkBg"><i></i><span>Étiquette</span></label>
+        <div class="grp" id="grpCrop">
+          <span class="cropdims" id="cropDims"></span>
+          <button class="pill primary" id="btnCropApply"><i data-icon="check"></i>Appliquer</button>
+          <button class="pill" id="btnCropReset">Tout l’image</button>
+          <button class="pill ghost" id="btnCropCancel">Annuler</button>
+        </div>
+        <div class="grp end" id="grpDelete"><button class="pill danger" id="btnDeleteObj" title="Supprimer l’annotation (Suppr)"><i data-icon="trash"></i>Supprimer</button></div>
+        <div class="hint" id="toolHint"></div>
+      </div>
+      <div class="stage" id="stage">
+        <div class="sizer" id="sizer">
+          <canvas id="cv" class="cv"></canvas>
+          <textarea id="textEditor" spellcheck="false" aria-label="Texte de l’annotation"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <aside class="export" id="exportPanel" aria-label="Export">
+      <h3>Exporter</h3>
+      <div class="seg" id="xfmt" role="group" aria-label="Format">
+        <button data-f="png">PNG</button><button data-f="jpg">JPG</button><button data-f="pdf">PDF</button>
+      </div>
+      <div class="qual" id="qualRow" hidden>
+        <span>Qualité</span><input type="range" id="rngQual" min="60" max="100" step="1" value="92"><output id="outQual">92</output>
+      </div>
+      <div class="xdims" id="xdims"></div>
+      <button class="btn primary" id="btnDownload"><i data-icon="download"></i>Télécharger</button>
+      <button class="btn" id="btnCopy"><i data-icon="copy"></i>Copier l’image</button>
+      <button class="btn" id="btnOcr" title="Reconnaît le texte de l’image, sur votre appareil"><i data-icon="ocr"></i>Copier le texte (OCR)</button>
+      <div class="card meta" id="meta"></div>
+      <button class="btn danger ghost" id="btnDeleteCap"><i data-icon="trash"></i>Supprimer cette capture</button>
+      <p class="priv">100 % local · aucune image n’est envoyée sur un serveur.</p>
+    </aside>
+  </section>
+
+  <!-- HISTORIQUE -->
+  <section id="vHistory" class="hist" hidden>
+    <aside class="hist-side">
+      <h3>Dossiers</h3>
+      <nav id="folderList" aria-label="Dossiers"></nav>
+      <button class="btn small" id="btnNewFolder"><i data-icon="plus"></i>Nouveau dossier</button>
+      <div class="usage" id="usage"></div>
+    </aside>
+    <div class="hist-main">
+      <div class="hist-tools">
+        <label class="search"><i data-icon="search"></i><input id="q" type="search" placeholder="Rechercher un site, un titre, une date…" autocomplete="off"></label>
+        <select id="range" aria-label="Période">
+          <option value="all">Toutes les dates</option>
+          <option value="today">Aujourd’hui</option>
+          <option value="7">7 derniers jours</option>
+          <option value="30">30 derniers jours</option>
+          <option value="custom">Période…</option>
+        </select>
+        <span class="dates" id="dates" hidden><input type="date" id="dateFrom" aria-label="Du"><span>→</span><input type="date" id="dateTo" aria-label="Au"></span>
+        <div class="seg" id="groupBy" role="group" aria-label="Regrouper"><button data-g="date">Par date</button><button data-g="site">Par site</button></div>
+        <span class="grow"></span>
+        <button class="btn small" id="btnSelectMode">Sélectionner</button>
+        <button class="btn small danger" id="btnClearAll"><i data-icon="trash"></i>Tout effacer</button>
+      </div>
+      <div class="bulk" id="bulk" hidden>
+        <b id="bulkCount">0 sélectionnée</b>
+        <select id="bulkFolder" aria-label="Déplacer vers"></select>
+        <button class="btn small" id="bulkMove">Déplacer</button>
+        <button class="btn small danger" id="bulkDelete"><i data-icon="trash"></i>Supprimer</button>
+        <button class="btn small ghost" id="bulkCancel">Terminer</button>
+      </div>
+      <div id="histBody" class="hist-body"></div>
+    </div>
+  </section>
+
+  <!-- ONGLET / FENÊTRE -->
+  <section id="vDisplay" class="center-card" hidden>
+    <div class="bigcard">
+      <span class="bigico" data-icon="monitor"></span>
+      <h2>Onglet / fenêtre</h2>
+      <p id="displayText">Capturez un onglet, une fenêtre ou tout l’écran — même hors du navigateur. Le sélecteur du navigateur s’ouvre : choisissez la source, SnapPage garde une image.</p>
+      <button class="btn primary big" id="btnPick"><i data-icon="camera"></i>Choisir la source</button>
+      <p class="small" id="displayErr" hidden></p>
+    </div>
+  </section>
+
+  <!-- VIDE -->
+  <section id="vEmpty" class="center-card" hidden>
+    <div class="bigcard">
+      <img src="../assets/logo.png" alt="" width="96" height="96">
+      <h2>Aucune capture pour l’instant</h2>
+      <p>Ouvrez SnapPage depuis la barre d’outils, ou utilisez un raccourci : <kbd>Alt</kbd> + <kbd>Maj</kbd> + <kbd>S</kbd> pour une sélection, <kbd>Alt</kbd> + <kbd>Maj</kbd> + <kbd>F</kbd> pour la page complète.</p>
+      <button class="btn" id="btnEmptyHist"><i data-icon="history"></i>Voir l’historique</button>
+    </div>
+  </section>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+<dialog id="dlg"></dialog>
+<script type="module" src="editor.js"></script>
+</body>
+</html>

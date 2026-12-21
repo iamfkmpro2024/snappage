@@ -1,0 +1,9 @@
+* text=auto
+*.png binary
+*.jpg binary
+*.gif binary
+*.zip binary
+*.woff2 binary
+*.wasm binary
+*.gz binary
+*.traineddata binary

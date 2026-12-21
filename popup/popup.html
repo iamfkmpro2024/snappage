@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SnapPage</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<main class="pop" id="pop">
+  <header class="head">
+    <img class="logo" src="../assets/icons/icon48.png" alt="Logo SnapPage" width="36" height="36">
+    <div class="titles">
+      <strong class="word">SnapPage</strong>
+      <span class="tag">Capture tout. <em>En un clic.</em></span>
+    </div>
+    <button class="icon-btn" id="btnHistory" title="Historique" aria-label="Historique">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+    </button>
+  </header>
+
+  <div class="notice" id="notice" role="status" hidden></div>
+
+  <button class="cta" id="mSelection" data-mode="selection">
+    <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg></span>
+    <span class="txt"><b>Sélection</b><small>Dessiner un cadre</small></span>
+    <kbd data-cmd="capture-selection">Alt+Shift+S</kbd>
+  </button>
+
+  <div class="grid">
+    <button class="mode" data-mode="visible">
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></span>
+      <b>Page visible</b><small>Ce que l’écran affiche</small>
+      <kbd data-cmd="capture-visible">Alt+Shift+V</kbd>
+    </button>
+    <button class="mode" data-mode="full">
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></span>
+      <b>Page complète</b><small>Toute la page, en une image</small>
+      <kbd data-cmd="capture-full">Alt+Shift+F</kbd>
+    </button>
+    <button class="mode" data-mode="element">
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.04 9.69a.5.5 0 0 1 .65-.65l11 4.5a.5.5 0 0 1-.07.95l-4.35 1.04a1 1 0 0 0-.74.74l-1.04 4.35a.5.5 0 0 1-.95.07z"/></svg></span>
+      <b>Élément</b><small>Survolez, cliquez un bloc</small>
+    </button>
+    <button class="mode" data-mode="display">
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></span>
+      <b>Onglet / fenêtre</b><small>Choisir la source</small>
+    </button>
+  </div>
+
+  <section class="opts">
+    <div class="row">
+      <span class="lbl">Format d’export</span>
+      <div class="seg" id="fmt" role="group" aria-label="Format d’export">
+        <button data-f="png">PNG</button><button data-f="jpg">JPG</button><button data-f="pdf">PDF</button>
+      </div>
+    </div>
+    <label class="row switch" for="clean">
+      <span class="lbl">Capture propre <small>Masque popups, cookies et pubs</small></span>
+      <input type="checkbox" id="clean"><i class="sw" aria-hidden="true"></i>
+    </label>
+  </section>
+
+  <section class="recent" id="recent" hidden>
+    <div class="rhead"><span>Dernières captures</span><button class="link" id="seeAll">Tout voir</button></div>
+    <div class="rgrid" id="rgrid"></div>
+  </section>
+
+  <footer class="foot">
+    <button class="link" id="btnEditor">Éditeur · dernière capture <kbd data-cmd="open-editor">Alt+Shift+E</kbd></button>
+    <button class="link" id="btnShortcuts">Raccourcis</button>
+  </footer>
+
+  <div class="busy" id="busy" hidden>
+    <div class="spin" aria-hidden="true"></div>
+    <b id="busyTitle">Capture en cours…</b>
+    <span id="busySub">Ne changez pas d’onglet</span>
+    <div class="bar"><i id="busyBar"></i></div>
+  </div>
+</main>
+<script type="module" src="popup.js"></script>
+</body>
+</html>
