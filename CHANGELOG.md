@@ -1,5 +1,34 @@
 # Journal des modifications
 
+## 1.0.1 — 22 décembre 2026
+
+### Page complète, corrigée sur de vraies pages
+- **Barres collantes** : elles étaient recopiées à chaque écran (l'en-tête « README » de GitHub, un en-tête de tableau…)
+  et cachaient du texte. Elles apparaissent maintenant une seule fois, à leur place dans la page.
+- **Barres apparues pendant le défilement** (menu tardif, bouton « haut de page ») : absentes de l'image.
+- **Applications dont tout l'écran est fixe** : seul le premier écran était capturé, le reste était blanc.
+- **Fonds de page fixes** : présents du haut en bas, au lieu de disparaître après le premier écran.
+- **Blocs qui se révèlent au défilement** : pris une fois affichés, plus à moitié transparents.
+- **Colonnes latérales collantes plus hautes que l'écran** : entières.
+- En-têtes placés dans des composants web : reconnus, même fermés.
+- Pages qui s'allongent beaucoup pendant la capture : le bas n'est plus perdu.
+- **Capture propre** : une fenêtre de newsletter déclenchée par le défilement est masquée elle aussi.
+- La page capturée est rendue exactement comme elle était.
+
+### Nouveautés
+- **Arrêter une longue capture** avec <kbd>Échap</kbd> ou **Arrêter ici** dans la popup : la partie déjà parcourue est gardée,
+  en pleine netteté.
+- **PDF en pages A4** : pages prêtes à imprimer, coupées entre deux lignes, avec le site, la date et le numéro de page.
+- Les images différées sont demandées dès le départ et attendues quelques secondes si la connexion est lente.
+- Capture d'une longue page environ un tiers plus rapide.
+- Une erreur s'affiche dans la page, avec son explication, et non plus seulement par un « ! » sur l'icône.
+- Une page encore en chargement n'est plus annoncée comme « protégée ».
+
+### Éditeur
+- Changer d'outil, annuler ou redimensionner la fenêtre ne ramène plus en haut de l'image et ne change plus le zoom.
+- Un raccourci tapé juste après la validation d'un texte est bien pris en compte.
+- Libellés : **Recadrer**, « Toute l'image » ; l'aide des outils n'est plus coupée.
+
 ## 1.0.0 — 21 décembre 2026
 
 Première version publique.

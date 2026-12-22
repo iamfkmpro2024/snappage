@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SnapPage — Capture tout. En un clic.",
   "short_name": "SnapPage",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Capturez n'importe quelle page web en un clic. Annotez, exportez, retrouvez. 100% local, sans compte.",
   "homepage_url": "https://github.com/iamfkmpro2024/snappage",
   "minimum_chrome_version": "114",

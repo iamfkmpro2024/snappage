@@ -82,5 +82,9 @@ kbd{font:600 10.5px/1 Inter,system-ui,sans-serif;color:var(--muted);background:#
 .bar{width:70%;height:6px;border-radius:99px;background:#E2E8F0;overflow:hidden;margin-top:4px}
 .bar i{display:block;height:100%;width:8%;background:var(--grad);border-radius:99px;transition:width .25s}
 
+.stop{margin-top:10px;background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:9px 18px;font-size:12.5px;font-weight:800;transition:.15s}
+.stop:hover{border-color:var(--violet);color:var(--violet)}
+.stop[hidden]{display:none}
+
 button:disabled{opacity:.45;cursor:not-allowed;transform:none!important;box-shadow:none!important}
 button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}

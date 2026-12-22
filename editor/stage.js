@@ -73,10 +73,7 @@ export class Stage {
       if (this.editing) this.endText(false);
     });
     new ResizeObserver(() => {
-      if (!this.base) return;
-      this.layout();
-      if (this.fitMode) this.fit(true);
-      else this.invalidate();
+      if (this.base && this.el.clientWidth) this.keepPlace(null, true); // largeur nulle : la vue est masquée (historique)
     }).observe(this.el);
     window.matchMedia(`(resolution: ${this.dpr}dppx)`).addEventListener?.('change', () => {
       this.dpr = window.devicePixelRatio || 1;
@@ -104,7 +101,7 @@ export class Stage {
     this.redoStack = [];
     this.fitMode = true;
     this.layout();
-    this.fit(true);
+    this.fit();
     this.cb.history && this.cb.history();
     this.cb.select && this.cb.select(null);
   }
@@ -134,11 +131,10 @@ export class Stage {
   }
 
   restore(snap) {
-    this.state = JSON.parse(snap);
-    if (this.sel != null && !this.selected()) this.sel = null;
-    this.layout();
-    if (this.fitMode) this.fit(true);
-    this.invalidate();
+    this.keepPlace(() => {
+      this.state = JSON.parse(snap);
+      if (this.sel != null && !this.selected()) this.sel = null;
+    });
     this.cb.change && this.cb.change();
     this.cb.history && this.cb.history();
     this.cb.select && this.cb.select(this.selected());
@@ -169,19 +165,23 @@ export class Stage {
 
   setTool(t) {
     if (this.editing) this.endText(false);
-    if (this.tool === 'crop' && t !== 'crop') this.cropDraft = null;
-    this.tool = t;
-    if (t === 'crop') {
-      const c = this.state.crop;
-      this.cropDraft = { x: c.x, y: c.y, w: c.w, h: c.h };
+    if (!this.state) {
+      this.tool = t;
+      this.cb.tool && this.cb.tool(t);
+      return;
     }
-    // choisir un outil de dessin ne doit pas recolorer l'objet précédent : on désélectionne
-    if (t !== 'select') this.sel = null;
-    this.layout();
-    this.fit(true);
+    this.keepPlace(() => {
+      if (this.tool === 'crop' && t !== 'crop') this.cropDraft = null;
+      this.tool = t;
+      if (t === 'crop') {
+        const c = this.state.crop;
+        this.cropDraft = { x: c.x, y: c.y, w: c.w, h: c.h };
+      }
+      // choisir un outil de dessin ne doit pas recolorer l'objet précédent : on désélectionne
+      if (t !== 'select') this.sel = null;
+    });
     this.cb.tool && this.cb.tool(t);
     this.cb.select && this.cb.select(this.selected());
-    this.invalidate();
   }
 
   /** Applique un style aux défauts et à l'objet sélectionné. opts.commit : enregistre une étape d'annulation. */
@@ -233,18 +233,17 @@ export class Stage {
     this.tool = 'select';
     this.commit();
     this.layout();
-    this.fit(true);
+    this.fit();
     this.cb.tool && this.cb.tool('select');
     this.invalidate();
   }
 
   cancelCrop() {
-    this.cropDraft = null;
-    this.tool = 'select';
-    this.layout();
-    this.fit(true);
+    this.keepPlace(() => {
+      this.cropDraft = null;
+      this.tool = 'select';
+    });
     this.cb.tool && this.cb.tool('select');
-    this.invalidate();
   }
 
   resetCrop() {
@@ -254,7 +253,7 @@ export class Stage {
       this.state.cropped = false;
       this.commit();
       this.layout();
-      this.fit(true);
+      this.fit();
     }
     this.invalidate();
     this.cb.crop && this.cb.crop(this.cropDraft);
@@ -298,24 +297,58 @@ export class Stage {
     }
   }
 
-  fit(silent) {
-    if (!this.base) return;
+  /** Zoom qui montre l'image entière, ou toute sa largeur quand elle est très haute. */
+  fitZoom() {
     const r = this.region();
-    this.layout();
     const availW = Math.max(50, this.vw - 2 * PAD);
     const availH = Math.max(50, this.vh - 2 * PAD);
     const zw = (availW * this.dpr) / r.w;
     const zh = (availH * this.dpr) / r.h;
     // page très haute : on ajuste à la largeur pour rester lisible, puis on fait défiler
     let z = r.h / r.w > (availH / availW) * 1.8 ? zw : Math.min(zw, zh);
-    z = clamp(Math.min(1, z), MIN_ZOOM, MAX_ZOOM);
-    this.zoom = z;
+    return clamp(Math.min(1, z), MIN_ZOOM, MAX_ZOOM);
+  }
+
+  /** Ajuste et revient en haut : à l'ouverture d'une image ou après un recadrage. */
+  fit() {
+    if (!this.base) return;
+    this.layout();
+    this.zoom = this.fitZoom();
     this.fitMode = true;
     this.layout();
     this.el.scrollLeft = 0;
     this.el.scrollTop = 0;
     this.invalidate();
-    if (!silent || true) this.cb.zoom && this.cb.zoom(this.zoom);
+    this.cb.zoom && this.cb.zoom(this.zoom);
+  }
+
+  /** Ajuste sans quitter l'endroit affiché (bouton « Ajuster », touche 0). */
+  refit() {
+    if (!this.base) return;
+    this.fitMode = true;
+    this.keepPlace(null, true);
+  }
+
+  /** Applique un changement (outil, annulation, taille de fenêtre) sans perdre l'endroit affiché : même point au centre, même zoom. */
+  keepPlace(change, resized) {
+    const center = this.base && this.vw ? this.toImage(this.vw / 2, this.vh / 2) : null;
+    const atTop = this.el.scrollTop <= 1;
+    const from = JSON.stringify(this.region());
+    if (change) change();
+    if (!this.base) return;
+    this.layout();
+    if (this.fitMode && (resized || from !== JSON.stringify(this.region()))) {
+      this.zoom = this.fitZoom();
+      this.layout();
+    }
+    if (center) {
+      const r = this.region();
+      const cs = this.cssScale;
+      this.el.scrollLeft = this.ox0 + (center.x - r.x) * cs - this.vw / 2;
+      this.el.scrollTop = atTop ? 0 : this.oy0 + (center.y - r.y) * cs - this.vh / 2;
+    }
+    this.invalidate();
+    this.cb.zoom && this.cb.zoom(this.zoom);
   }
 
   setZoom(z, ax, ay) {
@@ -822,6 +855,7 @@ export class Stage {
     const ed = this.editing;
     if (!ed) return;
     this.editing = null;
+    this.ta.blur(); // tout de suite : sinon la touche suivante (V, A…) partirait encore dans le texte
     const o = this.state.objects.find((x) => x.id === ed.id);
     this.ta.style.display = 'none';
     if (o) {

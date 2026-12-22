@@ -9,6 +9,7 @@ const EDITOR = chrome.runtime.getURL('editor/editor.html');
 
 let tab = null;
 let restricted = false;
+let why = ''; // raison affichée quand la page n'est pas capturable
 let busy = false;
 
 async function getTab() {
@@ -49,13 +50,16 @@ function setBusy(on, mode) {
     $('#busyTitle').textContent = labels[mode] || 'Capture en cours…';
     $('#busySub').textContent = mode === 'full' ? 'Défilement automatique — ne changez pas d’onglet' : 'Un instant…';
     $('#busyBar').style.width = '8%';
+    $('#btnStop').hidden = mode !== 'full'; // seule capture assez longue pour qu'on veuille l'arrêter
+    $('#btnStop').disabled = false;
+    $('#btnStop').textContent = 'Arrêter ici';
   }
 }
 
 async function run(mode) {
   if (busy) return;
   if (restricted && mode !== 'display') {
-    notice('Cette page est protégée par le navigateur : seule la capture « Onglet / fenêtre » est possible ici.');
+    notice(why);
     return;
   }
   notice('');
@@ -64,7 +68,7 @@ async function run(mode) {
     const res = await chrome.runtime.sendMessage({ type: 'capture', mode, tabId: tab ? tab.id : null, clean: $('#clean').checked });
     if (!res || !res.ok) {
       setBusy(false);
-      notice((res && res.error) || 'Capture impossible sur cette page.', 'err');
+      notice((res && res.error) || 'Capture impossible sur cette page.', res && res.code === 'cancel' ? '' : 'err');
       return;
     }
     window.close(); // « sélection » et « élément » continuent dans la page ; les autres ouvrent l'éditeur
@@ -78,7 +82,7 @@ chrome.runtime.onMessage.addListener((m) => {
   if (m && m.type === 'progress' && busy) {
     if (m.total) {
       $('#busyBar').style.width = Math.max(8, Math.round((m.step / m.total) * 100)) + '%';
-      $('#busySub').textContent = `Segment ${m.step} sur ${m.total}`;
+      $('#busySub').textContent = `Écran ${m.step} sur ${m.total}`;
     } else if (m.label) $('#busySub').textContent = m.label;
   }
 });
@@ -97,7 +101,9 @@ async function init() {
   $('#clean').checked = !!prefs.clean;
 
   if (restricted) {
-    notice('Page protégée : seule la capture « Onglet / fenêtre » est possible ici.');
+    // page pas encore arrivée : le navigateur n'a rien à nous ouvrir, ce n'est pas une page protégée
+    why = tab && tab.status === 'loading' && !pageUrl ? 'La page se charge encore : attendez qu’elle s’affiche, puis rouvrez SnapPage.' : 'Page protégée : seule la capture « Onglet / fenêtre » est possible ici.';
+    notice(why);
     $$('[data-mode]').forEach((b) => {
       if (b.dataset.mode !== 'display') b.disabled = true;
     });
@@ -106,6 +112,11 @@ async function init() {
   }
 
   $$('[data-mode]').forEach((b) => b.addEventListener('click', () => run(b.dataset.mode)));
+  $('#btnStop').addEventListener('click', () => {
+    $('#btnStop').disabled = true;
+    $('#btnStop').textContent = 'Arrêt…';
+    chrome.runtime.sendMessage({ type: 'stop', tabId: tab && tab.id }).catch(() => {});
+  });
   $$('#fmt button').forEach((b) =>
     b.addEventListener('click', async () => {
       $$('#fmt button').forEach((x) => x.classList.toggle('on', x === b));

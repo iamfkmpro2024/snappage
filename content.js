@@ -100,8 +100,8 @@
     return out;
   }
 
+  /** Peut être rappelée : ce qui est apparu entre-temps (fenêtre déclenchée par le défilement) s'ajoute à ce qui est déjà masqué. */
   function cleanApply() {
-    if (cleanState) return cleanState.els.length;
     const els = new Set();
     try {
       document.querySelectorAll(CLEAN_SELECTORS).forEach((e) => els.add(e));
@@ -115,13 +115,19 @@
     }
     // on ne garde que les éléments « racines » (pas leurs descendants) et jamais html / body
     const list = [...els].filter((e) => e !== document.body && e !== document.documentElement && ![...els].some((o) => o !== e && o.contains(e)));
-    const style = document.createElement('style');
-    style.setAttribute('data-snappage', 'clean');
-    style.textContent = '[data-snappage-clean]{visibility:hidden !important;opacity:0 !important;pointer-events:none !important;transition:none !important}';
-    (document.head || document.documentElement).appendChild(style);
-    list.forEach((e) => e.setAttribute('data-snappage-clean', '1'));
-    cleanState = { els: list, style };
-    return list.length;
+    if (!cleanState) {
+      const style = document.createElement('style');
+      style.setAttribute('data-snappage', 'clean');
+      style.textContent = '[data-snappage-clean]{visibility:hidden !important;opacity:0 !important;pointer-events:none !important;transition:none !important}';
+      (document.head || document.documentElement).appendChild(style);
+      cleanState = { els: [], style };
+    }
+    for (const e of list) {
+      if (e.hasAttribute('data-snappage-clean')) continue;
+      e.setAttribute('data-snappage-clean', '1');
+      cleanState.els.push(e);
+    }
+    return cleanState.els.length;
   }
 
   function cleanRestore() {
@@ -133,7 +139,14 @@
 
   /* ═══════════════ défilement + éléments fixes (page complète) ═══════════════ */
 
-  let st = null;
+  let st = null; // capture en cours
+  let picked = null; // dernier élément choisi au survol : jamais masqué, même s'il est accroché à l'écran
+
+  const parentOf = (el) => el.assignedSlot || el.parentElement || (el.getRootNode && el.getRootNode().host) || null;
+  function isWithin(el, ancestor) {
+    for (let p = el; p; p = parentOf(p)) if (p === ancestor) return true;
+    return false;
+  }
 
   function viewportIntersection(r) {
     const x0 = Math.max(r.left, 0);
@@ -190,146 +203,393 @@
   }
   const getScroll = (sc) => (sc.kind === 'doc' ? window.scrollY : sc.el.scrollTop);
 
-  function hide(el, rec) {
-    rec.push({
-      el,
-      vis: el.style.getPropertyValue('visibility'),
-      visP: el.style.getPropertyPriority('visibility'),
-      tr: el.style.getPropertyValue('transition'),
-      trP: el.style.getPropertyPriority('transition'),
-    });
+  /* ── styles posés le temps de la capture, puis remis exactement comme avant ── */
+
+  function setStyles(el, styles) {
+    if (!el.style) return null;
+    const saved = { had: el.hasAttribute('style'), props: {} };
+    for (const p of Object.keys(styles)) {
+      saved.props[p] = [el.style.getPropertyValue(p), el.style.getPropertyPriority(p)];
+      el.style.setProperty(p, styles[p], 'important');
+    }
+    return saved;
   }
 
-  function classifyFixed(sc, view) {
-    // éléments fixes/collants à ne montrer qu'une fois : en haut → 1re image, en bas → dernière image
-    const tops = [];
-    const bottoms = [];
-    const all = [];
-    if (!document.body) return { tops, bottoms };
+  function putBack(map) {
+    if (!map.size) return;
+    const some = (keep) =>
+      map.forEach((saved, el) => {
+        for (const [p, [v, prio]] of Object.entries(saved.props)) if (keep(p)) v ? el.style.setProperty(p, v, prio) : el.style.removeProperty(p);
+      });
+    some((p) => p !== 'transition');
+    void document.documentElement.offsetWidth; // la transition revient en dernier : l'élément réapparaît d'un coup, sans fondu
+    some((p) => p === 'transition');
+    map.forEach((saved, el) => !saved.had && !el.getAttribute('style') && el.removeAttribute('style'));
+    map.clear();
+  }
+
+  /* ── parcours de la page, composants web compris ── */
+
+  function shadowOf(el) {
+    if (el.shadowRoot) return el.shadowRoot;
+    if (!el.localName.includes('-')) return null;
+    try {
+      return chrome.dom.openOrClosedShadowRoot(el); // les racines fermées ne sont lisibles que par les extensions
+    } catch {
+      return null;
+    }
+  }
+
+  function everyElement(visit) {
+    const roots = document.body ? [document.body] : [];
+    while (roots.length) {
+      for (const el of roots.pop().querySelectorAll('*')) {
+        const sh = shadowOf(el);
+        if (sh) roots.push(sh);
+        visit(el);
+      }
+    }
+  }
+
+  /* ── éléments collants : laissés à leur place dans la page, donc montrés une seule fois et là où il faut ── */
+
+  function scrollportOf(el) {
+    for (let p = parentOf(el); p; p = parentOf(p)) {
+      if (p === document.body || p === document.documentElement) return null; // la page
+      const cs = getComputedStyle(p);
+      if (/(auto|scroll|hidden|overlay)/.test(`${cs.overflowX} ${cs.overflowY}`)) return p;
+    }
+    return null;
+  }
+
+  /** Grande scène collante (récit au défilement) : décollée, elle laisserait des écrans vides sous elle. On la laisse suivre l'écran. */
+  function isScene(el) {
     const vh = window.innerHeight;
-    for (const el of document.body.querySelectorAll('*')) {
-      if (el.closest('[data-snappage]')) continue;
-      const cs = getComputedStyle(el);
-      const pos = cs.position;
-      if (pos !== 'fixed' && pos !== 'sticky') continue;
-      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
-      if (sc.kind === 'el' && sc.el.contains(el) === false && pos === 'sticky') continue;
-      const r = el.getBoundingClientRect();
-      if (r.width < 2 || r.height < 2) continue;
-      if (r.bottom < 0 || r.top > vh) continue;
-      if (all.some((a) => a.contains(el))) continue;
-      // un élément collant n'est gênant que s'il se trouve dans le haut de la zone (en-tête, barre de navigation)
-      if (pos === 'sticky' && r.top > view.viewY + view.viewH * 0.35) continue;
-      all.push(el);
-      const center = (r.top + r.bottom) / 2;
-      const group = center > view.viewY + view.viewH * 0.55 && r.height < view.viewH * 0.7 ? bottoms : tops;
-      group.push(el);
+    const r = el.getBoundingClientRect(); // l'élément est déjà décollé : c'est sa place naturelle
+    if (r.width < window.innerWidth * 0.6 || r.height < vh * 0.6) return false;
+    let p = parentOf(el);
+    while (p && getComputedStyle(p).display === 'contents') p = parentOf(p);
+    if (!p || p.getBoundingClientRect().bottom - r.bottom < vh * 0.5) return false;
+    for (let s = el.nextElementSibling; s; s = s.nextElementSibling) {
+      const q = s.getBoundingClientRect();
+      if (q.height > 4 && q.top >= r.bottom - 4) return false; // la suite de la page occupe déjà cette place
     }
-    return { tops, bottoms };
+    return true;
   }
 
-  const fixedSaved = [];
-
-  function applyFixed(first, last, all) {
-    const hideSet = [];
-    if (all) hideSet.push(...st.tops, ...st.bottoms);
-    else {
-      if (!first) hideSet.push(...st.tops);
-      if (!last) hideSet.push(...st.bottoms);
-    }
-    // restaure puis réapplique : l'état est toujours dérivé du numéro d'image
-    restoreFixed();
-    hideSet.forEach((el) => hide(el, fixedSaved));
-    fixedSaved.forEach((r) => {
-      r.el.style.setProperty('visibility', 'hidden', 'important');
-      r.el.style.setProperty('transition', 'none', 'important');
+  /** found : [{ el, top, bottom }]. Lectures d'abord, écritures ensuite : la page n'est recalculée qu'une fois, même avec un grand tableau. */
+  function unstick(found) {
+    const list = found.filter(({ el, top, bottom }) => {
+      const port = top === 'auto' && bottom === 'auto' ? el : scrollportOf(el); // collant dans la largeur seulement : rien à faire
+      const ours = st.sc.kind === 'doc' ? !port : port === st.sc.el || (!port && st.sc.el === document.body);
+      if (!ours) st.asIs.add(el); // collé à une autre zone défilante, qui ne bouge pas pendant la capture
+      return ours;
     });
+    for (const { el } of list) {
+      const saved = setStyles(el, { transition: 'none', top: 'auto', bottom: 'auto' });
+      if (saved) st.sticky.set(el, saved);
+    }
+    const scenes = new Map();
+    for (const { el } of list) {
+      if (!st.sticky.has(el) || !isScene(el)) continue;
+      scenes.set(el, st.sticky.get(el));
+      st.sticky.delete(el);
+      st.asIs.add(el);
+    }
+    putBack(scenes);
   }
 
-  function restoreFixed() {
-    while (fixedSaved.length) {
-      const r = fixedSaved.pop();
-      r.vis ? r.el.style.setProperty('visibility', r.vis, r.visP) : r.el.style.removeProperty('visibility');
-      r.tr ? r.el.style.setProperty('transition', r.tr, r.trP) : r.el.style.removeProperty('transition');
+  /* ── éléments accrochés à l'écran : en-têtes → 1re image, barres du bas → dernière, le reste jamais répété ── */
+
+  // un ancêtre transformé « retient » ses éléments fixes, qui défilent alors avec la page : offsetParent vaut cet ancêtre
+  const onScreen = (el) => !el.offsetParent;
+
+  function inFixed(el) {
+    for (let p = el; p; p = parentOf(p)) if (getComputedStyle(p).position === 'fixed' && onScreen(p)) return true;
+    return false;
+  }
+
+  /** Rectangle réellement occupé : certains en-têtes fixes ont une hauteur nulle et débordent. */
+  function boxOf(el) {
+    const r = el.getBoundingClientRect();
+    if (r.width >= 2 && r.height >= 2) return r;
+    let box = null;
+    let n = 0;
+    for (const c of el.querySelectorAll('*')) {
+      if (++n > 300) break;
+      const q = c.getBoundingClientRect();
+      if (q.width < 2 || q.height < 2) continue;
+      if (!box) box = { left: q.left, top: q.top, right: q.right, bottom: q.bottom };
+      else box = { left: Math.min(box.left, q.left), top: Math.min(box.top, q.top), right: Math.max(box.right, q.right), bottom: Math.max(box.bottom, q.bottom) };
+    }
+    return box && { ...box, width: box.right - box.left, height: box.bottom - box.top };
+  }
+
+  /** Fond de page fixe (image, vidéo, dégradé derrière le contenu) : il doit rester derrière chaque écran. */
+  function isBackdrop(el, r, cs) {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    if (r.width < vw * 0.9 || r.height < vh * 0.9) return false;
+    if (parseInt(cs.zIndex, 10) < 0) return true;
+    if (cs.pointerEvents === 'none') {
+      const media = /^(canvas|video|img|svg|picture)$/;
+      if (media.test(el.localName) || cs.backgroundImage !== 'none' || parseAlpha(cs.backgroundColor) > 0) return true;
+      return [...el.children].some((c) => media.test(c.localName) && c.getBoundingClientRect().height >= vh * 0.8);
+    }
+    // du contenu ordinaire, qui défile, est-il dessiné par-dessus ?
+    for (const fy of [0.2, 0.4, 0.6, 0.8]) {
+      for (const fx of [0.25, 0.5, 0.75]) {
+        const pile = document.elementsFromPoint(vw * fx, vh * fy);
+        const i = pile.findIndex((e) => e === el || el.contains(e));
+        if (i > 0 && pile.slice(0, i).some((e) => e !== document.body && e !== document.documentElement && !inFixed(e))) return true;
+      }
+    }
+    return false;
+  }
+
+  function groupOf(el, first) {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return null;
+    if (st.sc.kind === 'el' && isWithin(st.sc.el, el)) return 'keep'; // coque d'application : elle contient la zone photographiée
+    const r = boxOf(el);
+    const vh = window.innerHeight;
+    if (!r || r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= window.innerWidth) return null; // hors écran pour l'instant
+    if (isBackdrop(el, r, cs)) return 'keep';
+    if (!first) return st.flow.has(el) ? 'keep' : 'late'; // grande section épinglée pendant le défilement : c'est du contenu ; sinon, barre apparue en route
+    const view = scrollerView(st.sc);
+    const center = (r.top + r.bottom) / 2;
+    return center > view.viewY + view.viewH * 0.55 && r.height < view.viewH * 0.7 ? 'bottoms' : 'tops';
+  }
+
+  /** Réexamine la page à chaque écran : une barre peut s'accrocher, ou apparaître, bien après le début. */
+  function applyFixed({ first, last, hideAll }) {
+    const fixed = [];
+    const sticky = [];
+    const imgs = [];
+    const big = !st.flow && { w: window.innerWidth * 0.4, h: window.innerHeight * 0.4 };
+    if (big) st.flow = new WeakSet();
+    everyElement((el) => {
+      if (el.localName === 'img') imgs.push(el);
+      const cs = getComputedStyle(el);
+      if (cs.position === 'fixed') fixed.push(el);
+      else if (cs.position === 'sticky' && !st.sticky.has(el) && !st.asIs.has(el)) sticky.push({ el, top: cs.top, bottom: cs.bottom });
+      if (big && cs.position !== 'fixed' && el.offsetHeight > big.h && el.offsetWidth > big.w) st.flow.add(el);
+    });
+    if (sticky.length) unstick(sticky);
+    const known = (el) => st.tops.has(el) || st.bottoms.has(el) || st.late.has(el);
+    for (const el of fixed) {
+      if (known(el) || st.keep.has(el) || !onScreen(el)) continue;
+      let p = parentOf(el);
+      while (p && !known(p)) p = parentOf(p);
+      if (p) continue; // déjà traité avec son ancêtre
+      const g = groupOf(el, first);
+      if (g) st[g].add(el);
+    }
+    const want = new Set(st.late);
+    if (hideAll || !first) st.tops.forEach((el) => want.add(el));
+    if (hideAll || !last) st.bottoms.forEach((el) => want.add(el));
+    if (picked) want.forEach((el) => isWithin(picked, el) && want.delete(el));
+    const back = new Map();
+    st.hidden.forEach((saved, el) => {
+      if (want.has(el)) return;
+      back.set(el, saved);
+      st.hidden.delete(el);
+    });
+    putBack(back);
+    want.forEach((el) => {
+      if (st.hidden.has(el)) return;
+      const saved = setStyles(el, { transition: 'none', visibility: 'hidden', opacity: '0' });
+      if (saved) st.hidden.set(el, saved);
+    });
+    wakeImages(imgs);
+    return imgs;
+  }
+
+  /* ── images et apparitions ── */
+
+  /** Images en chargement différé : on les demande tout de suite, sans attendre que l'écran arrive dessus. */
+  function wakeImages(imgs) {
+    for (const img of imgs) {
+      if (img.loading !== 'lazy') continue;
+      st.lazy.push(img);
+      img.loading = 'eager';
     }
   }
+
+  /** Laisse un peu de temps aux images de cet écran. Le total est plafonné : une image qui ne vient jamais ne bloque pas la capture. */
+  async function settleImages(imgs) {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const wait = [];
+    for (const img of imgs) {
+      if (img.complete && !img.naturalWidth) continue; // image cassée ou vide
+      const r = img.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8 || r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
+      wait.push(img.decode().catch(() => {}));
+    }
+    if (!wait.length || st.imgBudget <= 0) return;
+    const t0 = performance.now();
+    await Promise.race([Promise.all(wait), sleep(Math.min(2500, st.imgBudget)), st.stopped]);
+    const spent = performance.now() - t0;
+    if (spent > 60) st.imgBudget -= spent;
+  }
+
+  /** Termine les apparitions en cours (fondus, glissements) : sinon les blocs « révélés » au défilement sont pris à moitié transparents. */
+  function finishAnimations() {
+    let n = 0;
+    for (const a of document.getAnimations()) {
+      try {
+        if (a.playState !== 'running' || a.timeline !== document.timeline) continue;
+        const end = a.effect && a.effect.getComputedTiming().endTime;
+        if (!(end > 0) || end > 3000) continue; // animation sans fin ou très longue : on n'y touche pas
+        a.finish();
+        n++;
+      } catch {
+        /* animation impossible à terminer */
+      }
+    }
+    return n;
+  }
+
+  /* ── étapes de la capture, appelées par background.js ── */
 
   async function fullPrepare(opts) {
+    const region = !!(opts && opts.region);
+    const target = region ? picked : null;
     if (st) await fullRestore();
-    const cleaned = opts && opts.clean ? cleanApply() : 0;
-    const de = document.documentElement;
-    const prev = { x: window.scrollX, y: window.scrollY, behavior: de.style.getPropertyValue('scroll-behavior'), behaviorP: de.style.getPropertyPriority('scroll-behavior') };
-    de.style.setProperty('scroll-behavior', 'auto', 'important');
-    if (document.body) {
-      prev.bodyBehavior = document.body.style.getPropertyValue('scroll-behavior');
-      prev.bodyBehaviorP = document.body.style.getPropertyPriority('scroll-behavior');
-      document.body.style.setProperty('scroll-behavior', 'auto', 'important');
-    }
-    const sc = opts && opts.region ? { kind: 'doc' } : pickScroller();
-    st = { sc, prev, prevEl: sc.kind === 'el' ? sc.el.scrollTop : 0, startX: window.scrollX, tops: [], bottoms: [], cleaned };
+    picked = target;
+    closeUi();
+    closeToast();
+    const clean = !!(opts && opts.clean);
+    const cleaned = clean ? cleanApply() : 0;
+    const prev = { x: window.scrollX, y: window.scrollY };
+    const smooth = new Map();
+    for (const el of [document.documentElement, document.body]) if (el) smooth.set(el, setStyles(el, { 'scroll-behavior': 'auto' }));
+    const sc = region ? { kind: 'doc' } : pickScroller();
+    st = {
+      sc,
+      prev,
+      smooth,
+      prevEl: sc.kind === 'el' ? sc.el.scrollTop : 0,
+      startX: window.scrollX,
+      clean,
+      cleaned,
+      tops: new Set(),
+      bottoms: new Set(),
+      late: new Set(),
+      keep: new Set(),
+      flow: null,
+      hidden: new Map(),
+      sticky: new Map(),
+      asIs: new WeakSet(),
+      lazy: [],
+      imgBudget: 15000,
+      stop: false,
+    };
+    st.stopped = new Promise((r) => (st.onStop = r));
+    st.onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      fullStop();
+    };
+    window.addEventListener('keydown', st.onKey, true);
     return fullInfo();
+  }
+
+  /** Échap, ou « Arrêter » dans le popup : on garde ce qui est déjà capturé. */
+  function fullStop() {
+    if (!st) return { stopping: false };
+    st.stop = true;
+    st.onStop();
+    return { stopping: true };
   }
 
   function fullInfo() {
     const view = scrollerView(st.sc);
     const m = metrics();
-    return { ...m, scroller: st.sc.kind, ...view, cleaned: st.cleaned };
+    return { ...m, scroller: st.sc.kind, ...view, cleaned: st.cleaned, stop: st.stop };
   }
 
   /** Fait défiler jusqu'en bas (une fois) pour déclencher le chargement différé, puis revient en haut. */
-  async function fullPreload() {
+  async function fullPreload(msg) {
     const sc = st.sc;
+    const max = (msg && msg.maxH) || Infinity;
+    showToast({ text: 'Préparation de la page…', key: 'Échap pour arrêter' });
     try {
       await Promise.race([document.fonts.ready, sleep(800)]);
     } catch {
       /* ignore */
     }
+    const images = () => {
+      const list = [];
+      everyElement((el) => el.localName === 'img' && list.push(el));
+      return list;
+    };
+    wakeImages(images());
     let y = 0;
-    for (let guard = 0; guard < 110; guard++) {
+    for (let guard = 0; guard < 140 && !st.stop; guard++) {
       const view = scrollerView(sc);
-      if (y + view.viewH >= view.totalH - 2) break;
+      if (y + view.viewH >= Math.min(view.totalH, max) - 2) break;
       y += Math.max(240, view.viewH - 60);
       setScroll(sc, y);
       await sleep(95);
     }
-    await sleep(260);
+    if (!st.stop) await sleep(260);
     setScroll(sc, 0);
+    await raf2();
+    // dernières images encore en route : quelques secondes au plus
+    const late = images();
+    wakeImages(late);
+    for (let t = 0; t < 3000 && !st.stop && late.some((i) => !i.complete); t += 120) await sleep(120);
+    closeToast();
     await raf2();
     await sleep(120);
     return fullClassify();
   }
 
-  /** Repère les éléments fixes / collants (avant tout masquage) : en-têtes → 1re image, barres du bas → dernière. */
+  /** Repère les éléments fixes et décolle les éléments collants, avant tout masquage. */
   function fullClassify() {
-    const cls = classifyFixed(st.sc, scrollerView(st.sc));
-    st.tops = cls.tops;
-    st.bottoms = cls.bottoms;
-    return fullInfo();
+    finishAnimations();
+    if (st.clean) st.cleaned = cleanApply(); // le défilement de préparation a pu faire surgir une fenêtre
+    applyFixed({ first: true, last: true });
+    const info = fullInfo();
+    if (picked && picked.isConnected) {
+      const v = visibleRect(picked); // sa place a pu changer : un bloc collant vient d'être remis à la sienne
+      info.picked = { x: v.x, y: v.y + window.scrollY, w: v.w, h: v.h };
+    }
+    return info;
   }
 
   async function fullScroll(msg) {
+    const state = () => {
+      const view = scrollerView(st.sc);
+      return { y: getScroll(st.sc), totalH: view.totalH, viewH: view.viewH, stop: st.stop };
+    };
+    if (st.stop) return state();
     setScroll(st.sc, msg.y);
     await raf2();
-    applyFixed(!!msg.first, !!msg.last, !!msg.hideAll);
+    finishAnimations();
+    await settleImages(applyFixed(msg));
     await raf2();
     await sleep(msg.settle == null ? 90 : msg.settle);
-    const view = scrollerView(st.sc);
-    return { y: getScroll(st.sc), totalH: view.totalH, viewH: view.viewH };
+    if (finishAnimations()) await raf2();
+    return state();
   }
 
   async function fullRestore() {
-    restoreFixed();
+    closeToast();
     if (st) {
-      const de = document.documentElement;
-      st.prev.behavior ? de.style.setProperty('scroll-behavior', st.prev.behavior, st.prev.behaviorP) : de.style.removeProperty('scroll-behavior');
-      if (document.body) {
-        if (st.prev.bodyBehavior) document.body.style.setProperty('scroll-behavior', st.prev.bodyBehavior, st.prev.bodyBehaviorP);
-        else document.body.style.removeProperty('scroll-behavior');
-      }
+      window.removeEventListener('keydown', st.onKey, true);
+      putBack(st.hidden);
+      putBack(st.sticky);
+      st.lazy.forEach((img) => (img.loading = 'lazy'));
       if (st.sc.kind === 'el') st.sc.el.scrollTop = st.prevEl;
       window.scrollTo({ top: st.prev.y, left: st.prev.x, behavior: 'instant' });
+      putBack(st.smooth);
       st = null;
     }
+    picked = null;
     cleanRestore();
     return { restored: true };
   }
@@ -359,6 +619,59 @@
 
   const FONT = `"Inter","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif`;
 
+  /* ═══════════════ petit message dans la page ═══════════════ */
+
+  let toastUi = null;
+
+  function closeToast() {
+    if (!toastUi) return;
+    const t = toastUi;
+    toastUi = null;
+    t.destroy();
+  }
+
+  /** Une ligne en haut de la page : préparation, annulation, erreur. Jamais affichée pendant une prise de vue. */
+  function showToast({ text, key = '', kind = '', ms = 0 }) {
+    closeToast();
+    const { host, root } = makeHost('toast', false);
+    addCss(
+      root,
+      `
+      .t{position:fixed;left:50%;top:16px;transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;display:flex;gap:10px;align-items:center;background:${BRAND.ink};color:#fff;font:600 13px/1.4 ${FONT};padding:10px 16px;border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+      .t b{color:${BRAND.yellow};font-weight:800}
+      .t i{font-style:normal;white-space:nowrap;background:rgba(255,255,255,.14);border-radius:6px;padding:2px 8px;font-size:11.5px}
+      .t.err{background:#7F1D1D}
+    `
+    );
+    const box = document.createElement('div');
+    box.className = 't ' + kind;
+    box.setAttribute('role', 'status');
+    const name = document.createElement('b');
+    name.textContent = 'SnapPage';
+    const line = document.createElement('span');
+    line.textContent = text;
+    box.append(name, line);
+    if (key) {
+      const k = document.createElement('i');
+      k.textContent = key;
+      box.append(k);
+    }
+    root.append(box);
+    let timer = 0;
+    const arm = () => {
+      if (ms && !timer && document.visibilityState === 'visible') timer = setTimeout(closeToast, ms); // le temps ne court que si la page est à l'écran
+    };
+    document.addEventListener('visibilitychange', arm);
+    arm();
+    toastUi = {
+      destroy() {
+        clearTimeout(timer);
+        document.removeEventListener('visibilitychange', arm);
+        host.remove();
+      },
+    };
+  }
+
   /* ═══════════════ sélection libre ═══════════════ */
 
   let activeUi = null; // { destroy() } — une seule surcouche à la fois
@@ -385,6 +698,7 @@
 
   async function startSelection(msg) {
     closeUi();
+    closeToast();
     const img = new Image();
     img.src = msg.shot;
     await img.decode();
@@ -756,6 +1070,8 @@
 
   async function startElement(msg) {
     closeUi();
+    closeToast();
+    picked = null;
     const { host, root } = makeHost('element', false);
     addCss(
       root,
@@ -823,6 +1139,12 @@
       if (!cur) return;
       finished = true;
       const v = visibleRect(cur);
+      if (inFixed(cur)) {
+        // bloc accroché à l'écran : il ne défile pas, on prend ce qu'on en voit
+        const vi = viewportIntersection({ left: v.x, top: v.y, right: v.x + v.w, bottom: v.y + v.h });
+        Object.assign(v, { x: vi.x0, y: vi.y0, w: vi.w, h: vi.h });
+      }
+      picked = cur;
       cleanupListeners();
       closeUi();
       await raf2();
@@ -898,15 +1220,27 @@
   const handlers = {
     ping: async () => ({ ok: true }),
     metrics: async () => metrics(),
+    ready: async () => {
+      const open = activeUi || toastUi;
+      closeUi();
+      closeToast();
+      if (open) await raf2(); // le temps qu'ils disparaissent vraiment de l'écran
+      return {};
+    },
+    toast: async (m) => {
+      showToast(m);
+      return {};
+    },
     'clean:apply': async () => ({ cleaned: cleanApply() }),
     'clean:restore': async () => {
       cleanRestore();
       return {};
     },
     'full:prepare': (m) => fullPrepare(m),
-    'full:preload': () => fullPreload(),
+    'full:preload': (m) => fullPreload(m),
     'full:classify': async () => fullClassify(),
     'full:scroll': (m) => fullScroll(m),
+    'full:stop': async () => fullStop(),
     'full:restore': () => fullRestore(),
     'selection:start': (m) => startSelection(m),
     'element:start': async (m) => {

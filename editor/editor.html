@@ -39,7 +39,7 @@
       <button class="tool" data-tool="text" title="Texte (T)"><i data-icon="text"></i><span>Texte</span></button>
       <button class="tool" data-tool="highlight" title="Surligneur (H)"><i data-icon="highlight"></i><span>Surligneur</span></button>
       <button class="tool" data-tool="blur" title="Flou — masquer une donnée sensible (B)"><i data-icon="blur"></i><span>Flou</span></button>
-      <button class="tool" data-tool="crop" title="Crop — recadrer (C)"><i data-icon="crop"></i><span>Crop</span></button>
+      <button class="tool" data-tool="crop" title="Recadrer — crop (C)"><i data-icon="crop"></i><span>Recadrer</span></button>
     </aside>
 
     <div class="center">
@@ -57,7 +57,7 @@
         <div class="grp" id="grpCrop">
           <span class="cropdims" id="cropDims"></span>
           <button class="pill primary" id="btnCropApply"><i data-icon="check"></i>Appliquer</button>
-          <button class="pill" id="btnCropReset">Tout l’image</button>
+          <button class="pill" id="btnCropReset">Toute l’image</button>
           <button class="pill ghost" id="btnCropCancel">Annuler</button>
         </div>
         <div class="grp end" id="grpDelete"><button class="pill danger" id="btnDeleteObj" title="Supprimer l’annotation (Suppr)"><i data-icon="trash"></i>Supprimer</button></div>
@@ -79,6 +79,7 @@
       <div class="qual" id="qualRow" hidden>
         <span>Qualité</span><input type="range" id="rngQual" min="60" max="100" step="1" value="92"><output id="outQual">92</output>
       </div>
+      <label class="chk a4" id="a4Row" hidden title="Découpe la capture en pages A4, sans trancher les lignes de texte"><input type="checkbox" id="chkA4"><i></i><span>Pages A4<small>Pour imprimer ou envoyer</small></span></label>
       <div class="xdims" id="xdims"></div>
       <button class="btn primary" id="btnDownload"><i data-icon="download"></i>Télécharger</button>
       <button class="btn" id="btnCopy"><i data-icon="copy"></i>Copier l’image</button>

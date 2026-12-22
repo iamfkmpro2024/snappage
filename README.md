@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.0.0-2D5BFF">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.0.1-2D5BFF">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-7C3AED">
   <img alt="Navigateurs" src="https://img.shields.io/badge/Chrome%20%7C%20Edge%20%7C%20Brave-compatible-FFC400">
   <img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-22c55e">
@@ -46,13 +46,13 @@
 | | |
 |---|---|
 | ✂️ **Sélection** | Tracez un cadre avec une loupe au pixel près, ajustez-le avec les poignées ou les flèches du clavier. |
-| 📜 **Page complète** | Défilement et assemblage automatiques : toute la page en une seule image, en HD sur les écrans haute densité. |
+| 📜 **Page complète** | Défilement et assemblage automatiques : toute la page en une seule image, en HD sur les écrans haute densité. <kbd>Échap</kbd> arrête en route et garde ce qui est déjà capturé. |
 | 🖥️ **Page visible** | Exactement ce que l'écran affiche, en un raccourci. |
 | 🧩 **Élément** | Survolez un bloc de la page : il est détouré, un clic le capture seul. |
 | 🪟 **Onglet / fenêtre** | Capture d'un onglet, d'une fenêtre ou de l'écran, même hors du navigateur. |
 | 🧹 **Capture propre** | Masque bandeaux cookies, fenêtres de newsletter, publicités et widgets de chat le temps de la capture. |
 | ✏️ **Éditeur** | Flèche, rectangle, texte, surligneur, **flou** pour les données sensibles, recadrage — tout reste modifiable. |
-| 📤 **Export** | PNG, JPG, PDF, copie dans le presse-papiers ; le dernier format est mémorisé. |
+| 📤 **Export** | PNG, JPG, PDF d'une seule page ou en **pages A4** prêtes à imprimer, copie dans le presse-papiers ; le dernier format est mémorisé. |
 | 🔤 **OCR hors ligne** | « Copier le texte » lit le texte de la capture (français + anglais), sans connexion. |
 | 🗂️ **Historique** | Par date ou par site, recherche, dossiers, sélection multiple, suppression avec « Annuler ». |
 
@@ -66,25 +66,21 @@ C'est officiel, gratuit et sans risque — Chrome le propose pour les extensions
 ### 1. Télécharger
 
 - **Méthode conseillée :** ouvrez la page [**Releases**](https://github.com/iamfkmpro2024/snappage/releases/latest)
-  et téléchargez le fichier **`snappage-v1.0.0.zip`**.
+  et téléchargez le fichier **`snappage-v1.0.1.zip`**.
 - *Autre méthode :* en haut de cette page, bouton vert **Code** → **Download ZIP**.
 
-### 2. Décompresser
+### 2. Installer
 
-Faites un clic droit sur le fichier ZIP → **Extraire tout…**
-Vous obtenez un dossier `snappage` qui contient le fichier `manifest.json`.
-Rangez ce dossier dans un endroit stable (par exemple `Documents\Extensions\`) : **Chrome l'utilise en permanence, ne le supprimez pas.**
-
-### 3. Charger l'extension dans Chrome
-
-1. Ouvrez un nouvel onglet et tapez l'adresse **`chrome://extensions`**
-2. Activez **Mode développeur** (interrupteur en haut à droite).
-3. Cliquez sur **Charger l'extension non empaquetée**.
-4. Sélectionnez le dossier `snappage` (celui qui contient `manifest.json`).
+1. Ouvrez un nouvel onglet et tapez l'adresse **`chrome://extensions`** (ou **`edge://extensions`** dans Edge).
+2. Activez **Mode développeur** (interrupteur en haut à droite ; colonne de gauche dans Edge).
+3. Décompressez le ZIP : clic droit → **Extraire tout…** Rangez le dossier obtenu dans un endroit stable
+   (par exemple `Documents\Extensions\`) : **le navigateur l'utilise en permanence, ne le supprimez pas.**
+4. Cliquez sur **Charger l'extension non empaquetée** (dans Edge : **Charger l'extension décompressée**)
+   et choisissez ce dossier, celui qui contient directement `manifest.json`.
 
 <p align="center"><img src="docs/screenshots/00-chrome-extensions.png" alt="Page chrome://extensions avec le mode développeur activé" width="820"></p>
 
-### 4. Épingler l'icône
+### 3. Épingler l'icône
 
 Cliquez sur l'icône puzzle 🧩 à droite de la barre d'adresse, puis sur l'épingle 📌 à côté de **SnapPage**.
 
@@ -95,7 +91,7 @@ Cliquez sur l'icône puzzle 🧩 à droite de la barre d'adresse, puis sur l'ép
 
 | Navigateur | Adresse à ouvrir | Remarque |
 |---|---|---|
-| **Microsoft Edge** | `edge://extensions` | « Mode développeur » est dans la colonne de gauche. |
+| **Microsoft Edge** | `edge://extensions` | « Mode développeur » est dans la colonne de gauche ; le bouton s'appelle « Charger l'extension décompressée ». |
 | **Brave** | `brave://extensions` | Même procédure que Chrome. |
 | **Opera** | `opera://extensions` | Même procédure que Chrome. |
 
@@ -112,7 +108,7 @@ Cliquez sur l'icône de SnapPage : le mode **Sélection** est en tête, les quat
 | Mode | Raccourci | Ce qui se passe |
 |---|---|---|
 | **Sélection** — dessiner un cadre | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | La page se fige, vous tracez un cadre : loupe au pixel, dimensions en direct, poignées, flèches du clavier. <kbd>Entrée</kbd> capture, <kbd>Échap</kbd> annule. |
-| **Page complète** | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> | Défilement automatique, capture par morceaux, assemblage en une seule image. Les en-têtes fixes ne sont pas répétés, les pages qui s'allongent sont suivies, les applications à défilement interne sont détectées. |
+| **Page complète** | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> | Défilement automatique, capture par morceaux, assemblage en une seule image. Les en-têtes fixes ou collants ne sont pas répétés, les images différées sont attendues, les pages qui s'allongent sont suivies, les applications à défilement interne sont détectées. <kbd>Échap</kbd> (ou **Arrêter ici** dans la popup) garde ce qui est déjà capturé : pratique sur un fil sans fin. |
 | **Page visible** | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | Exactement ce que l'écran affiche (sans la barre de défilement). |
 | **Élément** | (popup) | Survolez un bloc : il est détouré ; clic = capture de ce bloc seul. <kbd>↑</kbd> parent, <kbd>↓</kbd> enfant. Un bloc plus haut que l'écran est assemblé. |
 | **Onglet / fenêtre** | (popup) | Le sélecteur du navigateur s'ouvre : onglet, fenêtre ou écran entier. Seul mode possible sur les pages protégées (`chrome://`, Chrome Web Store…). |
@@ -145,12 +141,17 @@ Il s'ouvre après chaque capture : outils à gauche, image au centre, export à 
 | Texte | <kbd>T</kbd> | Écrire (option *Étiquette* pour un fond), <kbd>Ctrl</kbd>+<kbd>Entrée</kbd> pour valider |
 | Surligneur | <kbd>H</kbd> | Mettre un passage en valeur |
 | Flou | <kbd>B</kbd> | Masquer des données sensibles (e-mails, noms…) : le flou est **irréversible** dans l'image exportée |
-| Recadrage | <kbd>C</kbd> | Garder une partie de la capture |
+| Recadrer | <kbd>C</kbd> | Garder une partie de la capture |
 
 - Couleurs, épaisseur / taille / intensité dans la barre du haut ; annuler / rétablir <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>.
 - Zoom : <kbd>Ctrl</kbd>+molette, <kbd>+</kbd> / <kbd>-</kbd>, <kbd>0</kbd> ajuster, <kbd>1</kbd> taille réelle ; maintenir <kbd>Espace</kbd> pour se déplacer.
-- **Export** : **Télécharger** (PNG, JPG avec qualité réglable, ou PDF d'une page à la taille de la capture),
-  **Copier l'image** dans le presse-papiers, **Copier le texte (OCR)**.
+- **Export** : **Télécharger** (PNG, JPG avec qualité réglable, ou PDF), **Copier l'image** dans le presse-papiers,
+  **Copier le texte (OCR)**.
+- **PDF** : une seule page à la taille de la capture, ou des **pages A4** pour imprimer ou envoyer. SnapPage change de page
+  dans un espace vide, pas au milieu d'une ligne de texte, et inscrit en bas le site, la date et le numéro de page.
+
+<p align="center"><img src="docs/screenshots/06-pdf-a4.png" alt="Panneau d'export : PDF en pages A4" width="272"></p>
+
 - Vous pouvez aussi **coller** une image (<kbd>Ctrl</kbd>+<kbd>V</kbd>) ou la **glisser** dans l'éditeur pour l'annoter.
 
 Les fichiers téléchargés arrivent dans **Téléchargements → `SnapPage`**.
@@ -213,10 +214,14 @@ SnapPage ouvre alors l'éditeur sur **Onglet / fenêtre**, qui fonctionne partou
 **Le raccourci ne fait rien.**
 Un autre programme ou une autre extension utilise peut-être la même combinaison : changez-la dans `chrome://extensions/shortcuts`.
 
-**Page complète : un élément apparaît une seule fois ou manque.**
-Les éléments `position: sticky` en bas de page et les fonds fixes plein écran ne sont montrés qu'une fois.
-Les pages extrêmement longues sont réduites pour tenir dans les limites du navigateur, et la capture s'arrête
-à 60 000 px de hauteur (fils infinis) — l'éditeur l'indique.
+**Page complète : une barre n'apparaît qu'une fois, ou pas du tout.**
+C'est voulu. Un en-tête fixe est montré en haut, une barre du bas en bas, une barre collante à sa place dans la page.
+Ce qui ne surgit que pendant le défilement (bouton « haut de page », barre tardive) est laissé de côté.
+
+**La page est très longue, ou n'a pas de fin.**
+Appuyez sur <kbd>Échap</kbd>, ou cliquez sur **Arrêter ici** dans la popup : la partie déjà parcourue est gardée.
+Sans cela, la capture s'arrête à 60 000 px de hauteur. Les pages extrêmement longues sont réduites pour tenir
+dans les limites du navigateur. L'éditeur l'indique dans les deux cas.
 
 **La capture page complète s'est arrêtée.**
 Changer d'onglet pendant une page complète interrompt proprement la capture (la page est remise à l'identique) : relancez-la.
@@ -234,8 +239,8 @@ Autre problème ? Ouvrez une [issue](https://github.com/iamfkmpro2024/snappage/i
 ## 🔄 Mettre à jour
 
 1. Téléchargez la nouvelle version depuis [Releases](https://github.com/iamfkmpro2024/snappage/releases).
-2. Remplacez le contenu de votre dossier `snappage` par les nouveaux fichiers.
-3. Dans `chrome://extensions`, cliquez sur l'icône ↻ (*Actualiser*) de la carte SnapPage.
+2. Décompressez-la et remplacez le contenu de votre dossier par les nouveaux fichiers.
+3. Dans `chrome://extensions`, cliquez sur l'icône ↻ (*Actualiser* ; **Recharger** dans Edge) de la carte SnapPage.
 
 Votre historique et vos réglages sont conservés (même dossier = même extension).
 
@@ -268,12 +273,13 @@ Contributions bienvenues : ouvrez une *issue* ou une *pull request*.
 ## 🇬🇧 English
 
 **SnapPage** is a free, open-source Chrome / Edge extension (Manifest V3) for web page screenshots: region selection
-with a pixel loupe, full page (automatic scrolling and stitching, HiDPI), visible area, single element and tab / window / screen.
+with a pixel loupe, full page (automatic scrolling and stitching, HiDPI, sticky headers shown once, <kbd>Esc</kbd> to stop and keep what is done),
+visible area, single element and tab / window / screen.
 The built-in editor adds arrows, boxes, text, highlights, irreversible blur and crop, then exports to PNG, JPG, PDF
-or the clipboard; offline OCR (French + English) copies the text of a capture. A searchable history with folders keeps your captures.
+(single page or printable A4 pages) or the clipboard; offline OCR (French + English) copies the text of a capture. A searchable history with folders keeps your captures.
 **Everything stays on your device**: no account, no server, no network request. The interface is in French.
 
-**Install:** download `snappage-v1.0.0.zip` from [Releases](https://github.com/iamfkmpro2024/snappage/releases/latest),
+**Install:** download `snappage-v1.0.1.zip` from [Releases](https://github.com/iamfkmpro2024/snappage/releases/latest),
 unzip it, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the folder that contains `manifest.json`.
 
 **Shortcuts:** <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> selection, <kbd>F</kbd> full page, <kbd>V</kbd> visible area,

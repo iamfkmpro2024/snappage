@@ -46,9 +46,7 @@ function showView(v) {
   if (v === 'editor')
     requestAnimationFrame(() => {
       if (!stage || !stage.base) return;
-      stage.layout();
-      if (stage.fitMode) stage.fit(true);
-      else stage.invalidate();
+      stage.keepPlace(null, true);
     });
 }
 
@@ -65,7 +63,7 @@ async function route() {
     await openCapture(id);
     if (q.get('new') && cur) {
       const say = { visible: 'Page visible capturée', full: 'Page complète capturée', selection: 'Sélection prête', element: 'Élément capturé', display: 'Capture prête' };
-      toast(say[cur.meta.mode] || 'Capture prête');
+      toast(cur.meta.stopped ? 'Capture arrêtée : le début de la page est gardé' : say[cur.meta.mode] || 'Capture prête');
       history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
     }
     return;
@@ -113,7 +111,7 @@ function updateInfo() {
   else if (m.host) rows.push(h('div', {}, h('b', {}, 'Source '), m.host));
   rows.push(h('div', {}, h('b', {}, 'Mode '), MODES[m.mode] || m.mode));
   rows.push(h('div', {}, h('b', {}, 'Capturée '), dateLabel(m.createdAt)));
-  rows.push(h('div', {}, h('b', {}, 'Origine '), `${m.width} × ${m.height} px`, m.downscaled ? ' (réduite pour tenir dans le navigateur)' : '', m.truncated ? ' · page très longue : arrêtée à 60 000 px' : ''));
+  rows.push(h('div', {}, h('b', {}, 'Origine '), `${m.width} × ${m.height} px`, m.downscaled ? ' (réduite pour tenir dans le navigateur)' : '', m.truncated ? ' · page très longue : arrêtée à 60 000 px' : m.stopped ? ' · arrêtée avant la fin de la page' : ''));
   rows.push(h('div', {}, h('b', {}, 'Historique '), 'enregistrée automatiquement'));
   $('#meta').replaceChildren(...rows);
 }
@@ -218,6 +216,8 @@ function updateUndoRedo() {
 function updateExportUI() {
   $$('#xfmt button').forEach((b) => b.classList.toggle('on', b.dataset.f === prefs.format));
   $('#qualRow').hidden = prefs.format === 'png';
+  $('#a4Row').hidden = prefs.format !== 'pdf';
+  $('#chkA4').checked = !!prefs.pdfA4;
   $('#rngQual').value = Math.round(prefs.jpgQuality * 100);
   $('#outQual').textContent = Math.round(prefs.jpgQuality * 100);
   $('#btnDownload').lastChild.textContent = `Télécharger en ${prefs.format.toUpperCase()}`;
@@ -241,9 +241,9 @@ async function doDownload() {
   if (!cur) return;
   await withBusy($('#btnDownload'), async () => {
     if (stage.editing) stage.endText(false);
-    const out = await renderBlob(cur.bmp, stage.state, cur.meta.scale || 1, prefs.format, prefs.jpgQuality);
+    const out = await renderBlob(cur.bmp, stage.state, cur.meta.scale || 1, prefs.format, prefs.jpgQuality, prefs.pdfA4 ? { foot: [cur.meta.host, dateLabel(cur.meta.createdAt)].filter(Boolean).join('  -  ') } : null);
     await downloadBlob(out.blob, cur.meta, out.ext);
-    toast(`Image enregistrée · ${out.ext.toUpperCase()} · ${humanSize(out.blob.size)}`);
+    toast(`${out.ext === 'pdf' ? 'PDF enregistré' : 'Image enregistrée'} · ${out.pages > 1 ? `${out.pages} pages A4` : out.ext.toUpperCase()} · ${humanSize(out.blob.size)}`);
     await saveNow();
   });
 }
@@ -333,6 +333,8 @@ function showDisplay(why) {
   $('#displayText').textContent =
     why === 'restricted'
       ? 'Cette page est protégée par le navigateur : seule la capture d’un onglet ou d’une fenêtre est possible. Choisissez la source dans le sélecteur du navigateur.'
+      : why === 'file'
+      ? 'Le navigateur bloque les fichiers locaux tant que « Autoriser l’accès aux URL de fichier » n’est pas activé dans les détails de l’extension. En attendant, choisissez l’onglet à capturer ici.'
       : 'Capturez un onglet, une fenêtre ou tout l’écran — même hors du navigateur. Le sélecteur du navigateur s’ouvre : choisissez la source, SnapPage garde une image.';
 }
 
@@ -447,7 +449,7 @@ async function boot() {
   $('#btnRedo').addEventListener('click', () => stage.redo());
   $('#btnZoomIn').addEventListener('click', () => stage.zoomBy(1.25));
   $('#btnZoomOut').addEventListener('click', () => stage.zoomBy(0.8));
-  $('#btnFit').addEventListener('click', () => stage.fit());
+  $('#btnFit').addEventListener('click', () => stage.refit());
   $('#zoomVal').addEventListener('click', () => stage.setZoom(1));
   $$('#views button').forEach((b) =>
     b.addEventListener('click', async () => {
@@ -472,6 +474,7 @@ async function boot() {
   );
   $('#rngQual').addEventListener('input', (e) => ($('#outQual').textContent = e.target.value));
   $('#rngQual').addEventListener('change', async (e) => (prefs = await S.setPrefs({ jpgQuality: +e.target.value / 100 })));
+  $('#chkA4').addEventListener('change', async (e) => (prefs = await S.setPrefs({ pdfA4: e.target.checked })));
   $('#btnDownload').addEventListener('click', doDownload);
   $('#btnCopy').addEventListener('click', doCopy);
   $('#btnOcr').addEventListener('click', doOcr);
@@ -556,7 +559,7 @@ function onKey(e) {
       stage.zoomBy(0.8);
     } else if (e.key === '0') {
       e.preventDefault();
-      stage.fit();
+      stage.refit();
     }
     return;
   }
@@ -576,7 +579,7 @@ function onKey(e) {
     }
   } else if (e.key === '+' || e.key === '=') stage.zoomBy(1.25);
   else if (e.key === '-') stage.zoomBy(0.8);
-  else if (e.key === '0') stage.fit();
+  else if (e.key === '0') stage.refit();
   else if (e.key === '1') stage.setZoom(1);
   else if (e.code === 'Space') {
     e.preventDefault();

@@ -9,6 +9,7 @@ import { uid } from './util.js';
 export const DEFAULT_PREFS = {
   format: 'png', // dernier format d'export mémorisé (png | jpg | pdf)
   jpgQuality: 0.92,
+  pdfA4: false, // PDF découpé en pages A4 (sinon une seule page, à la taille de la capture)
   clean: false, // « capture propre » : masque popups, bandeaux cookies et pubs
   lastMode: 'selection',
   historyMax: 300, // captures conservées hors dossiers
